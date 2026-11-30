@@ -18,7 +18,7 @@
 using Magick::Image;
 using Magick::Geometry;
 
-// External declaration of global logo overwrite flag
+// External declaration of global logo overwrite flag.
 extern bool g_LogoBgOverwrite;
 
 namespace {
@@ -122,8 +122,9 @@ cImage* cImageLoader::GetLogo(const char *logo, int width, int height, bool Quie
         } else if (i == 2) {            // Third try. Search for lowercase logo with '~' for path '/'
             // Only convert '/' to '~' if the logo contains a '/' (e.g. 'logo 1/2.png')
             if (LogoLower.find('/') == std::string::npos) {
-                isyslog("flatPlus: cImageLoader::GetLogo() %s/%s.%s could not be loaded (no '/' in logo name)",
-                        *Config.LogoPath, logo, *m_LogoExtension);
+                if (!Quiet)
+                    isyslog("flatPlus: cImageLoader::GetLogo() %s/%s.%s could not be loaded (no '/' in logo name)",
+                            *Config.LogoPath, logo, *m_LogoExtension);
                 ImgCache.CacheResolvedPath(Key, cString(""));
                 return nullptr;
             }
@@ -270,9 +271,8 @@ cImage* cImageLoader::GetFile(const char *cFile, int width, int height) {
 /**
  * @brief Load 'logo_background' from the configured logo path or theme directory.
  *
- * If g_LogoBgOverwrite is true, load the logo from the configured logo path.
- * Otherwise, load the logo from the theme directory. g_LogoBgOverwrite is set
- * in cFlatDisplayChannel::PreLoadImages().
+ * If g_LogoBgOverwrite is true, load the logo from the configured logo path. Otherwise, load the logo from the theme
+ * directory. g_LogoBgOverwrite is (re)evaluated on theme change in cFlatConfig::ThemeCheckAndInit().
  *
  * @param Width The desired width of the logo.
  * @param Height The desired height of the logo.

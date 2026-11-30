@@ -10,6 +10,7 @@
 #include <vdr/tools.h>
 
 #include <dirent.h>
+#include <unistd.h>
 
 #include <cstdio>
 #include <cstdlib>
@@ -19,6 +20,8 @@
 #include <vector>
 
 #include "./flat.h"
+
+extern bool g_LogoBgOverwrite;  // Defined in baserender.cpp
 
 cFlatConfig::cFlatConfig() {
 }
@@ -221,6 +224,14 @@ void cFlatConfig::ThemeCheckAndInit() {
         ThemeCurrent = Theme.Name();
         dsyslog("flatPlus: Load theme: %s", *ThemeCurrent);
         ThemeInit();
+
+        // (Re)evaluate whether a 'logo_background' exists in the logo path. The result decides
+        // whether cImageLoader::GetLogoBg() loads the background from the logo path or from the
+        // theme directory. Checked here so it is refreshed on every theme change.
+        const cString LogoBgFile {cString::sprintf("%s/logo_background.png", *LogoPath)};
+        g_LogoBgOverwrite = (access(*LogoBgFile, F_OK) == 0);
+        dsyslog("flatPlus: ThemeCheckAndInit() Using 'logo_background' from %s path",
+                g_LogoBgOverwrite ? "logo" : "theme");
     }
 }
 

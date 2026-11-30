@@ -58,8 +58,6 @@ class cFlatDisplayMenu : public cFlatBaseRender, public cSkinDisplayMenu {
     const cFont *GetTextAreaFont(bool FixedFont) const override;
     void Flush() override;
 
-    void PreLoadImages();
-
  private:
     cPixmap *MenuPixmap {nullptr};
     cPixmap *MenuIconsPixmap {nullptr};

@@ -19,7 +19,6 @@
 #endif
 
 extern class cFlatConfig Config;   // Defined in flat.cpp
-extern bool g_LogoBgOverwrite;     // Defined in baserender.cpp
 
 cImageCache::cImageCache()
     : ImageCache(kMaxImageCache),  // Initialize vector with fixed size
@@ -267,11 +266,10 @@ void cImageCache::PreLoadImage(int width, int height, cImageLoader &imgLoader) {
     int ImageBgWidth {static_cast<int>(ChannelHeight * 1.34f)};
     int ImageBgHeight {ChannelHeight};
 
-    // Load 'logo_background' and determine if logo was found in channel logo path
+    // Preload 'logo_background'. The source (logo path vs. theme directory) is decided by
+    // g_LogoBgOverwrite, which is (re)evaluated on theme change in cFlatConfig::ThemeCheckAndInit().
     cImage *img {imgLoader.GetLogo("logo_background", ImageBgWidth, ImageBgHeight, true)};  // Miss is expected
-    if (img) {
-        g_LogoBgOverwrite = true;
-    } else {
+    if (!img) {
         img = imgLoader.GetIcon("logo_background", ImageBgWidth, ImageBgHeight);
     }
 

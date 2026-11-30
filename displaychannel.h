@@ -42,8 +42,6 @@ class cFlatDisplayChannel : public cFlatBaseRender, public cSkinDisplayChannel {
         void SetChannelHint(const cChannel *Channel) override;
 #endif
 
-        void PreLoadImages();
-
  private:
         time_t m_PresentStart {0};  // Copied in SetEvents(): The cEvent is only valid under the Schedules lock
         int m_PresentDuration {0};
