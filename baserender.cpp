@@ -131,7 +131,16 @@ void cFlatBaseRender::CreateOsd(int Left, int Top, int Width, int Height) {
     m_Osd = cOsdProvider::NewOsd(Left, Top);  // Is always a valid pointer
 
     tArea Area {0, 0, Width, Height, 32};
-    if (m_Osd->SetAreas(&Area, 1) == oeOk) { return; }
+    if (m_Osd->SetAreas(&Area, 1) == oeOk) {
+        // Preload once the OSD has real, final dimensions. Start() may run before VDR finalizes
+        // cOsd::OsdWidth()/OsdHeight(), so preloading there indexes images at wrong sizes, causing path-cache
+        // HIT + index MISS on first render. Preload when OSD size is greater than 720x576 (SD)
+        if (!g_ImageCachePreloaded && Width > 720 && Height > 576) {
+            g_ImageCachePreloaded = true;
+            ImgCache.PreLoadImage(Width, Height, ImgLoader);
+        }
+        return;
+    }
 
     esyslog("flatPlus: Create osd FAILED left: %d top: %d width: %d height: %d", Left, Top, Width, Height);
 }

@@ -36,6 +36,7 @@ struct sActor {  // Actor information structure (Name, Role and Path)
 
 extern class cFlatConfig Config;
 extern class cImageCache ImgCache;
+extern bool g_ImageCachePreloaded;  // Set once PreLoadImage() has run from CreateOsd()
 
 class cFlatDisplayMenu;
 extern cTheme Theme;

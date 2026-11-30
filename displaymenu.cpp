@@ -106,15 +106,15 @@ cFlatDisplayMenu::cFlatDisplayMenu() {
 
 cFlatDisplayMenu::~cFlatDisplayMenu() {
     MenuItemScroller.Clear();
-    // if (m_Osd) {
-    m_Osd->DestroyPixmap(MenuPixmap);
-    m_Osd->DestroyPixmap(MenuIconsPixmap);
-    m_Osd->DestroyPixmap(MenuIconsBgPixmap);
-    m_Osd->DestroyPixmap(MenuIconsOvlPixmap);
-    m_Osd->DestroyPixmap(ContentHeadPixmap);
-    m_Osd->DestroyPixmap(ContentHeadIconsPixmap);
-    m_Osd->DestroyPixmap(ScrollbarPixmap);
-    // }
+    if (m_Osd) {
+        m_Osd->DestroyPixmap(MenuPixmap);
+        m_Osd->DestroyPixmap(MenuIconsPixmap);
+        m_Osd->DestroyPixmap(MenuIconsBgPixmap);
+        m_Osd->DestroyPixmap(MenuIconsOvlPixmap);
+        m_Osd->DestroyPixmap(ContentHeadPixmap);
+        m_Osd->DestroyPixmap(ContentHeadIconsPixmap);
+        m_Osd->DestroyPixmap(ScrollbarPixmap);
+    }
 }
 
 void cFlatDisplayMenu::SetMenuCategory(eMenuCategory MenuCategory) {

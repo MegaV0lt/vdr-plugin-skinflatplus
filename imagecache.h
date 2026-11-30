@@ -17,6 +17,8 @@
 #include <unordered_map>
 #include <vector>  // For std::vector
 
+class cImageLoader;  // Forward declaration; full definition comes from imageloader.h in callers
+
 static constexpr std::size_t kMaxImageCache {1024};  // Image cache including two times 'kLogoPreCache'
 static constexpr std::size_t kMaxIconCache {512};    // Icon cache (Skin icons)
 static constexpr std::size_t kLogoPreCache {192};    // First x channel logos
@@ -54,7 +56,7 @@ class cImageCache {
     bool ResolvePath(const std::string &Key, cString &Out) const;  // NOLINT (readability-convert-member-functions-to-static)
     void CacheResolvedPath(const std::string &Key, const cString &Path);
 
-    void PreLoadImage();
+    void PreLoadImage(int width, int height, cImageLoader &imgLoader);
 
     struct ImageKey {
         cString Name {""};

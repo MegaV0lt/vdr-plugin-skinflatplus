@@ -55,6 +55,7 @@ enum stream_content {
 
 class cFlatConfig Config;
 class cImageCache ImgCache;
+bool g_ImageCachePreloaded {false};  // Set once PreLoadImage() has run from CreateOsd()
 
 cTheme Theme;
 static bool m_MenuActive {false};

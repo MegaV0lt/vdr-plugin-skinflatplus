@@ -106,7 +106,10 @@ bool cPluginFlat::Start() {
 #endif
 
     ImgCache.Create();
-    ImgCache.PreLoadImage();
+    // PreLoadImage() is intentionally not called here: Start() may run before VDR
+    // has finalized cOsd::OsdWidth()/OsdHeight(), so preload would index images at
+    // wrong sizes. It is triggered on the first real CreateOsd() call instead (see
+    // cFlatBaseRender::CreateOsd()).
 
     flat = new cFlat;
     RecCountThread.Start();
