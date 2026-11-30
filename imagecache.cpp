@@ -431,7 +431,7 @@ void cImageCache::PreLoadImage(int width, int height, cImageLoader &imgLoader) {
     // Replay preload (mirrors cFlatDisplayReplay::PreLoadImages())
     // ------------------------------------------------------------------
     static constexpr std::array<const char *, 8> kModeIcons {"rewind",     "pause",     "play",     "forward",
-                                                              "rewind_sel", "pause_sel", "play_sel", "forward_sel"};
+                                                             "rewind_sel", "pause_sel", "play_sel", "forward_sel"};
     for (const auto &icon : kModeIcons) {
         imgLoader.GetIcon(icon, FontHeight, FontHeight);
     }
@@ -439,23 +439,23 @@ void cImageCache::PreLoadImage(int width, int height, cImageLoader &imgLoader) {
     static constexpr uint32_t kCharCode {0x0030};  // U+0030 DIGIT ZERO
     const int GlyphSize {FontCache.GetGlyphSize(Setup.FontOsd, kCharCode, Setup.FontOsdSize)};
     static constexpr std::array<const char *, 4> kReplayIcons {"recording_pos", "recording_total",
-                                                                 "recording_cutted_extra", "recording_timeshift"};
+                                                               "recording_cutted_extra", "recording_timeshift"};
     for (const auto &icon : kReplayIcons) {
         imgLoader.GetIcon(icon, kIconMaxSize, GlyphSize);
     }
 
     static constexpr std::array<const char *, 5> kReplayIcons1 {"recording_untested_replay", "recording_ok_replay",
-                                                               "recording_warning_replay", "recording_error_replay",
-                                                               "timerRecording"};
+                                                                "recording_warning_replay", "recording_error_replay",
+                                                                "timerRecording"};
     for (const auto &icon : kReplayIcons1) {
         imgLoader.GetIcon(icon, kIconMaxSize, FontSmlHeight);
     }
 
     if (Config.RecordingResolutionAspectShow || Config.RecordingFormatShow || Config.RecordingAudioFormatShow) {
         static constexpr std::array<const char *, 22> kReplayIcons2 {
-            {"43",          "169",     "169w",    "221",     "7680x4320",    "3840x2160",  "1920x1080", "1440x1080",
+            "43",          "169",     "169w",    "221",     "7680x4320",    "3840x2160",  "1920x1080", "1440x1080",
             "1280x720",    "960x720", "704x576", "720x576", "544x576",      "528x576",    "480x576",   "352x576",
-            "unknown_res", "uhd",     "hd",      "sd",      "audio_stereo", "audio_dolby"}};
+            "unknown_res", "uhd",     "hd",      "sd",      "audio_stereo", "audio_dolby"};
         for (const auto &icon : kReplayIcons2) {
             imgLoader.GetIcon(icon, kIconMaxSize, FontSmlHeight);
         }
