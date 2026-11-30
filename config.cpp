@@ -10,7 +10,6 @@
 #include <vdr/tools.h>
 
 #include <dirent.h>
-#include <unistd.h>
 
 #include <cstdio>
 #include <cstdlib>
@@ -229,7 +228,7 @@ void cFlatConfig::ThemeCheckAndInit() {
         // whether cImageLoader::GetLogoBg() loads the background from the logo path or from the
         // theme directory. Checked here so it is refreshed on every theme change.
         const cString LogoBgFile {cString::sprintf("%s/logo_background.png", *LogoPath)};
-        g_LogoBgOverwrite = (access(*LogoBgFile, F_OK) == 0);
+        g_LogoBgOverwrite = (LastModifiedTime(*LogoBgFile) > 0);
         dsyslog("flatPlus: ThemeCheckAndInit() Using 'logo_background' from %s path",
                 g_LogoBgOverwrite ? "logo" : "theme");
     }
