@@ -260,7 +260,7 @@ void cImageCache::PreLoadImage(int width, int height, cImageLoader &imgLoader) {
     const int HeightImageLogo {FontHeight * 2 + FontSmlHeight * 2 + MarginItem};
 
     // ------------------------------------------------------------------
-    // Channel preload (mirrors cFlatDisplayChannel::PreLoadImages())
+    // Channel preload (Used in cFlatDisplayChannel)
     // ------------------------------------------------------------------
     const int ChannelHeight {HeightImageLogo - MarginItem2};
     int ImageBgWidth {static_cast<int>(ChannelHeight * 1.34f)};
@@ -300,7 +300,7 @@ void cImageCache::PreLoadImage(int width, int height, cImageLoader &imgLoader) {
     }
 
     // ------------------------------------------------------------------
-    // Menu preload (mirrors cFlatDisplayMenu::PreLoadImages())
+    // Menu preload (Used in cFlatDisplayMenu)
     // ------------------------------------------------------------------
     const int ImageHeight {FontHeight};
     const cString Path = cString::sprintf("%s/%s/menuIcons", *Config.IconPath, Setup.OSDTheme);
@@ -426,7 +426,7 @@ void cImageCache::PreLoadImage(int width, int height, cImageLoader &imgLoader) {
     }
 
     // ------------------------------------------------------------------
-    // Replay preload (mirrors cFlatDisplayReplay::PreLoadImages())
+    // Replay preload (Used in cFlatDisplayReplay)
     // ------------------------------------------------------------------
     static constexpr std::array<const char *, 8> kModeIcons {"rewind",     "pause",     "play",     "forward",
                                                              "rewind_sel", "pause_sel", "play_sel", "forward_sel"};
@@ -460,7 +460,7 @@ void cImageCache::PreLoadImage(int width, int height, cImageLoader &imgLoader) {
     }
 
     // ------------------------------------------------------------------
-    // Volume preload (mirrors cFlatDisplayVolume::PreLoadImages())
+    // Volume preload (Used in cFlatDisplayVolume)
     // ------------------------------------------------------------------
     imgLoader.GetIcon("mute", FontHeight, FontHeight);
 
@@ -476,5 +476,5 @@ void cImageCache::PreLoadImage(int width, int height, cImageLoader &imgLoader) {
 
     dsyslog("flatPlus: Imagecache pre loaded %ld images and %ld icons", m_InsertIndexBase, m_InsertIconIndexBase);
     dsyslog("flatPlus: Imagecache pre loaded %ld path cache entries", m_PathInsertIndexBase);
-    dsyslog("flatPlus: Imagecache pre load images and icons time: %ld ms", Timer.Elapsed());
+    dsyslog("flatPlus: Imagecache pre load time: %ld ms", Timer.Elapsed());
 }
