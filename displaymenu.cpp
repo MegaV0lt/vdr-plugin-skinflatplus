@@ -1142,7 +1142,7 @@ bool cFlatDisplayMenu::SetItemEvent(const cEvent *Event, int Index, bool Current
         Left += w + m_MarginItem;
 
         cString ChannelName {Channel->Name()};
-        if (Current) m_ItemEventLastChannelName = ChannelName;
+        if (Current) m_ItemEventLastChannelName = ChannelName;  // Save last channel name for TopBarSetMenuLogo()
 
         int ImageLeft {Left};
         int ImageBgWidth {static_cast<int>(m_FontHeight * 1.34f)};
@@ -1162,11 +1162,17 @@ bool cFlatDisplayMenu::SetItemEvent(const cEvent *Event, int Index, bool Current
             if (!img) {
                 const bool IsRadioChannel {((!Channel->Vpid()) && (Channel->Apid(0))) ? true : false};
                 if (IsRadioChannel) {
-                    if (Current) img = ImgLoader.GetIcon("radio_cur", ImageBgWidth - 10, ImageBgHeight - 10);
-                    if (!img) img = ImgLoader.GetIcon("radio", ImageBgWidth - 10, ImageBgHeight - 10);
+                    if (Current) {
+                        img = ImgLoader.GetIcon("radio_cur", ImageBgWidth - 10, ImageBgHeight - 10);
+                        m_ItemEventLastChannelName = "radio";  // Update last channel name for TopBarSetMenuLogo()
+                    }
+                    if (!img) { img = ImgLoader.GetIcon("radio", ImageBgWidth - 10, ImageBgHeight - 10); }
                 } else {
-                    if (Current) img = ImgLoader.GetIcon("tv_cur", ImageBgWidth - 10, ImageBgHeight - 10);
-                    if (!img) img = ImgLoader.GetIcon("tv", ImageBgWidth - 10, ImageBgHeight - 10);
+                    if (Current) {
+                        img = ImgLoader.GetIcon("tv_cur", ImageBgWidth - 10, ImageBgHeight - 10);
+                        m_ItemEventLastChannelName = "tv";
+                    }
+                    if (!img) { img = ImgLoader.GetIcon("tv", ImageBgWidth - 10, ImageBgHeight - 10); }
                 }
             }
         }

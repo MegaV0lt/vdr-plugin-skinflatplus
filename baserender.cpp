@@ -431,8 +431,14 @@ void cFlatBaseRender::TopBarUpdate() {
                     IconTop = (m_TopBarHeight - ImageBGHeight) / 2;
                     TopBarIconBgPixmap->DrawImage(cPoint(IconLeft, IconTop), *img);
                 }
-
-                img = ImgLoader.GetLogo(*m_TopBarMenuLogo, ImageBGWidth - 4, ImageBGHeight - 4);
+                // If the channel logo was not found (m_TopBarMenuLogo is 'tv' or 'radio') load the default icons for
+                // tv/radio like in channel list. This is a workaround for the missing channel logo in the channel logo
+                // path.
+                if (strcmp(*m_TopBarMenuLogo, "tv") == 0 || strcmp(*m_TopBarMenuLogo, "radio") == 0) {
+                    img = ImgLoader.GetIcon(*m_TopBarMenuLogo, ImageBGWidth - 4, ImageBGHeight - 4);
+                } else {
+                    img = ImgLoader.GetLogo(*m_TopBarMenuLogo, ImageBGWidth - 4, ImageBGHeight - 4);
+                }
                 if (img) {
                     IconTop += (ImageBGHeight - img->Height()) / 2;
                     IconLeft += (ImageBGWidth - img->Width()) / 2;
