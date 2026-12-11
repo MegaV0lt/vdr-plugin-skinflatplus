@@ -450,10 +450,14 @@ void InsertComponents(const cComponents *Components, cString &Text, bool NewLine
         case sc_audio_HEAAC:
         case sc_audio_DTS:
         case sc_audio_ext1:
-            if (!ossAudio.str().empty()) ossAudio << ", ";
+        if (!ossAudio.str().empty()) ossAudio << ", ";
+            // qaa is the ISO 639-2 code reserved for local use that DVB uses for the original language.
+            // If p->description is 'qaa' replace it with translated 'Original language'
             if (p->description) {
-                ossAudio << p->description << " (" << p->language << ')';
-            } else {
+                (strcmp(p->description, "qaa") == 0)
+                    ? ossAudio << tr("Original language") << " (" << p->language << ')'
+                    : ossAudio << p->description << " (" << p->language << ')';
+            } else {  // No description available, use language and audio type
                 cString AudioType {""};
                 switch (p->stream) {
                 case sc_audio_MP2:
@@ -471,14 +475,25 @@ void InsertComponents(const cComponents *Components, cString &Text, bool NewLine
                                                     : "Audio";
                     break;
                 }  // switch p->stream
-                ossAudio << p->language << " (" << *AudioType << ')';
+                (strcmp(p->language, "qaa") == 0)  // Check if language is 'qaa' (Original language) and translate it
+                    ? ossAudio << tr("Original language") << " (" << *AudioType << ')'
+                    : ossAudio << p->language << " (" << *AudioType << ')';
             }  // if description
             break;
         case sc_subtitle:
         case sc_subtitle_TTML:
+            // qaa is the ISO 639-2 code reserved for local use that DVB uses for the original language.
+            // If p->description is 'qaa' replace it with translated 'Original language'
             if (!ossSubtitle.str().empty()) ossSubtitle << ", ";
-            (p->description) ? ossSubtitle << p->description << " (" << p->language << ')'
-                             : ossSubtitle << p->language << " (" << tr("Subtitle") << ')';
+            if (p->description) {
+                (strcmp(p->description, "qaa") == 0)
+                    ? ossSubtitle << tr("Original language") << " (" << p->language << ')'
+                    : ossSubtitle << p->description << " (" << p->language << ')';
+            } else {
+                (strcmp(p->language, "qaa") == 0)  // Check if language is 'qaa' (Original language) and translate it
+                    ? ossSubtitle << tr("Original language") << " (" << tr("Subtitle") << ')'
+                    : ossSubtitle << p->language << " (" << tr("Subtitle") << ')';
+            }
             break;
         default:
             dsyslog("flatPlus: Unknown stream type %02X (type %02X) for language '%s' and description '%s'", p->stream,
