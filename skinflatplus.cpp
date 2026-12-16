@@ -21,7 +21,7 @@
 #include "./setup.h"
 #include "./imageloader.h"
 
-static const char *VERSION     {"1.3.3"};
+static const char *VERSION     {"1.3.4"};
 static const char *DESCRIPTION {"Skin flatPlus"};
 
 class cPluginFlat : public cPlugin {
@@ -106,7 +106,10 @@ bool cPluginFlat::Start() {
 #endif
 
     ImgCache.Create();
-    ImgCache.PreLoadImage();
+    // PreLoadImage() is intentionally not called here: Start() may run before VDR
+    // has finalized cOsd::OsdWidth()/OsdHeight(), so preload would index images at
+    // wrong sizes. It is triggered on the first real CreateOsd() call instead (see
+    // cFlatBaseRender::CreateOsd()).
 
     flat = new cFlat;
     RecCountThread.Start();

@@ -40,7 +40,7 @@ cStringList ChannelTimeLefts;
 cStringList WeatherTypes;
 cStringList ShowEndTime;     // For replay show end time of recording
 cStringList ShowErrorMarks;  // Show error mark in progressbar at replay
-cStringList SearchLocalPosters;  // For tvscraper search local posters
+cStringList SearchLocalPosters;  // For TVScraper search local posters
 
 int ConfigFileSelection;
 

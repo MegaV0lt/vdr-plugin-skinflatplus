@@ -39,6 +39,9 @@ msgstr ""
 msgid "Audio"
 msgstr "Audio"
 
+msgid "Original language"
+msgstr "Originalsprache"
+
 msgid "Subtitle"
 msgstr "Untertitel"
 

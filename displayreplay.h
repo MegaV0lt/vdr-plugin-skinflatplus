@@ -26,8 +26,6 @@ class cFlatDisplayReplay : public cFlatBaseRender, public cSkinDisplayReplay, pu
         void SetMessage(eMessageType Type, const char *Text) override;
         void Flush() override;
 
-        void PreLoadImages();
-
  private:
         cString m_Current {""}, m_Total {""};
         int m_LastCurrentWidth {0};

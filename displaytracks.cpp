@@ -21,13 +21,20 @@ cFlatDisplayTracks::cFlatDisplayTracks(const char *Title, int NumTracks, const c
 
     m_ItemHeight = m_FontHeight + Config.MenuItemPadding + Config.decorBorderTrackSize * 2;
     m_CurrentIndex = -1;
-    const int TitleWidth {m_Font->Width(Title) + FontCache.GetStringWidth(m_FontName, m_FontHeight, " ")};
-    m_MaxItemWidth = TitleWidth + m_MarginItem * 4;
+    const int SpaceWidth2 {FontCache.GetStringWidth(m_FontName, m_FontHeight, " ") * 2};
+    const int TitleWidth {FontCache.GetStringWidth(m_FontName, m_FontHeight, Title)};
+    m_MaxItemWidth = TitleWidth + (SpaceWidth2);
+    // qaa is the ISO 639-2 code reserved for local use that DVB uses for the original language.
+    // If Tracks[i] is 'qaa' replace it with translated 'Original language'
     for (int16_t i {0}; i < NumTracks; ++i)
-        m_MaxItemWidth = std::max(m_MaxItemWidth, m_Font->Width(Tracks[i]) + m_MarginItem2);
+        m_MaxItemWidth =
+            std::max(m_MaxItemWidth, (strcmp(Tracks[i], "qaa") == 0)
+                                         ? FontCache.GetStringWidth(m_FontName, m_FontHeight, tr("Original language"))
+                                         : m_Font->Width(Tracks[i]));
 
     const int ImgWidthMax {std::max(m_Ac3Width, m_StereoWidth)};
-    const int HeaderWidth {TitleWidth + m_MarginItem2 + ImgWidthMax};
+    const int HeaderWidth {TitleWidth + SpaceWidth2 + ImgWidthMax};
+    m_MaxItemWidth += SpaceWidth2;
     m_MaxItemWidth = std::max(m_MaxItemWidth, HeaderWidth);
 
     ItemsHeight = (NumTracks + 1) * m_ItemHeight;
@@ -43,7 +50,7 @@ cFlatDisplayTracks::cFlatDisplayTracks(const char *Title, int NumTracks, const c
     SetItem(Title, -1, false);
 
     for (int16_t i {0}; i < NumTracks; ++i)
-        SetItem(Tracks[i], i, false);
+        SetItem(strcmp(Tracks[i], "qaa") == 0 ? tr("Original language") : Tracks[i], i, false);
 }
 
 cFlatDisplayTracks::~cFlatDisplayTracks() {
@@ -62,7 +69,7 @@ void cFlatDisplayTracks::SetItem(const char *Text, int Index, bool Current) {
         : Index >= 0 ? std::make_pair(Theme.Color(clrTrackItemSelableFont), Theme.Color(clrTrackItemSelableBg))
                      : std::make_pair(Theme.Color(clrTrackItemFont), Theme.Color(clrTrackItemBg));
 
-    const cString TextWithSpace {cString::sprintf(" %s", Text)};
+    const cString TextWithSpace {cString::sprintf(" %s ", Text)};
     TracksPixmap->DrawText(cPoint(0, y), TextWithSpace, ColorFg, ColorBg, m_Font, m_MaxItemWidth,
                            m_ItemHeight - Config.MenuItemPadding - Config.decorBorderTrackSize * 2,
                            (Index == -1) ? taLeft : taCenter);
@@ -89,10 +96,13 @@ void cFlatDisplayTracks::SetItem(const char *Text, int Index, bool Current) {
 }
 
 void cFlatDisplayTracks::SetTrack(int Index, const char * const *Tracks) {
+    // qaa is the ISO 639-2 code reserved for local use that DVB uses for the original language.
+    // If Tracks[Index] is 'qaa' replace it with translated 'Original language'
     if (m_CurrentIndex >= 0)
-        SetItem(Tracks[m_CurrentIndex], m_CurrentIndex, false);
+        SetItem(strcmp(Tracks[m_CurrentIndex], "qaa") == 0 ? tr("Original language") : Tracks[m_CurrentIndex],
+                m_CurrentIndex, false);
 
-    SetItem(Tracks[Index], Index, true);
+    SetItem(strcmp(Tracks[Index], "qaa") == 0 ? tr("Original language") : Tracks[Index], Index, true);
 }
 
 void cFlatDisplayTracks::SetAudioChannel(int AudioChannel) {

@@ -91,6 +91,3 @@ void cFlatDisplayVolume::Flush() {
     m_Osd->Flush();
 }
 
-void cFlatDisplayVolume::PreLoadImages() {
-    ImgLoader.GetIcon("mute", m_FontHeight, m_FontHeight);
-}

@@ -20,6 +20,8 @@
 
 #include "./flat.h"
 
+extern bool g_LogoBgOverwrite;  // Defined in baserender.cpp
+
 cFlatConfig::cFlatConfig() {
 }
 
@@ -221,6 +223,14 @@ void cFlatConfig::ThemeCheckAndInit() {
         ThemeCurrent = Theme.Name();
         dsyslog("flatPlus: Load theme: %s", *ThemeCurrent);
         ThemeInit();
+
+        // (Re)evaluate whether a 'logo_background' exists in the logo path. The result decides
+        // whether cImageLoader::GetLogoBg() loads the background from the logo path or from the
+        // theme directory. Checked here so it is refreshed on every theme change.
+        const cString LogoBgFile {cString::sprintf("%s/logo_background.png", *LogoPath)};
+        g_LogoBgOverwrite = (LastModifiedTime(*LogoBgFile) > 0);
+        dsyslog("flatPlus: ThemeCheckAndInit() Using 'logo_background' from %s path",
+                g_LogoBgOverwrite ? "logo" : "theme");
     }
 }
 
@@ -448,27 +458,29 @@ void cFlatConfig::ThemeInit() {
 }
 
 void cFlatConfig::Init() {
-    if (!strcmp(LogoPath, "")) {
-        LogoPath = LOGOFOLDER;
-        dsyslog("flatPlus: LogoPath: %s", *LogoPath);
-    }
-    if (!strcmp(IconPath, "")) {
-        IconPath = cString::sprintf("%s/icons", PLUGINRESOURCEPATH);
-        dsyslog("flatPlus: IconPath: %s", *IconPath);
-    }
-    if (!strcmp(RecordingOldConfigFile, "")) {
-        dsyslog("flatPlus: PLUGINCONFIGPATH: %s", PLUGINCONFIGPATH);
+    if (isempty(*LogoPath)) LogoPath = LOGOFOLDER;
+
+    dsyslog("flatPlus: LogoPath: %s", *LogoPath);
+    LogoPathLength = std::strlen(LogoPath);  // Cache the length of the logo path for performance reasons
+
+    if (isempty(*IconPath)) IconPath = cString::sprintf("%s/icons", PLUGINRESOURCEPATH);
+
+    dsyslog("flatPlus: IconPath: %s", *IconPath);
+    IconPathLength = std::strlen(IconPath);  // Cache the length of the icon path for performance reasons
+
+    dsyslog("flatPlus: PLUGINCONFIGPATH: %s", PLUGINCONFIGPATH);
+
+    if (isempty(*RecordingOldConfigFile))
         RecordingOldConfigFile = cString::sprintf("%s/recordings_old.cfg", PLUGINCONFIGPATH);
-        dsyslog("flatPlus: RecordingOldConfigFile: %s", *RecordingOldConfigFile);
-        RecordingOldLoadConfig();
-    }
+
+    dsyslog("flatPlus: RecordingOldConfigFile: %s", *RecordingOldConfigFile);
+    RecordingOldLoadConfig();
     ThemeInit();
     DecorCheckAndInit();
 }
 
-// Compare two strings by the numerical value in front of the first '_'.
-// If there is no '_', the string is considered to have a value of 0.
-// Used for sorting widgets.
+// Compare two strings by the numerical value in front of the first '_'. If there is no '_', the string is considered to
+// have a value of 0. Used for sorting widgets.
 bool CompareNumStrings(const cString &a, const cString &b) {
     std::string_view sa = *a;
     std::string_view sb = *b;

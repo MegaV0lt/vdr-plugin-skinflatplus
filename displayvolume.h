@@ -17,8 +17,6 @@ class cFlatDisplayVolume : public cFlatBaseRender, public cSkinDisplayVolume {
         // void SetAudioChannel(int AudioChannel) override;
         void Flush() override;
 
-        void PreLoadImages();
-
  private:
         cPixmap *LabelPixmap {nullptr};
         cPixmap *MuteLogoPixmap {nullptr};

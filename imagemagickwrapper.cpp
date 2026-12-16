@@ -48,8 +48,8 @@ cImage *cImageMagickWrapper::CreateImage(int width, int height, bool PreserveAsp
 
     if (PreserveAspect) {
         static constexpr int16_t kScaleFactor {1'000};
-        const uint32_t scale_w {kScaleFactor * width / w};
-        const uint32_t scale_h {kScaleFactor * height / h};
+        const int32_t scale_w {kScaleFactor * width / w};
+        const int32_t scale_h {kScaleFactor * height / h};
         if (scale_w > scale_h)
             width = w * height / h;
         else

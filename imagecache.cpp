@@ -7,17 +7,23 @@
  */
 #include "./imagecache.h"
 
+#include <vdr/channels.h>
+#include <vdr/plugin.h>
+
 #include "./config.h"
-#include "./displaychannel.h"
-#include "./displaymenu.h"
-#include "./displaymessage.h"
-#include "./displayreplay.h"
-#include "./displaytracks.h"
-#include "./displayvolume.h"
+#include "./fontcache.h"
+#include "./imageloader.h"
+
+#ifndef VDRLOGO
+#define VDRLOGO "vdrlogo_default"
+#endif
+
+extern class cFlatConfig Config;   // Defined in flat.cpp
 
 cImageCache::cImageCache()
     : ImageCache(kMaxImageCache),  // Initialize vector with fixed size
-      IconCache(kMaxIconCache) {}
+      IconCache(kMaxIconCache), m_ReverseImageIndex(kMaxImageCache),  // Reverse index: slot -> ImageKey
+      m_ReverseIconIndex(kMaxIconCache) {}
 
 cImageCache::~cImageCache() = default;
 
@@ -52,9 +58,34 @@ void cImageCache::Clear() {
 
     m_ImageIndex.clear();
     m_IconIndex.clear();
+    m_PathCache.clear();
+    m_PathBaseCache.clear();
+
+    m_ReverseImageIndex.assign(kMaxImageCache, ImageKey {});
+    m_ReverseIconIndex.assign(kMaxIconCache, ImageKey {});
 
     m_InsertIndex = 0;
     m_InsertIconIndex = 0;
+    m_PathInsertIndexBase = 0;
+}
+
+bool cImageCache::ResolvePath(const std::string &Key, cString &Out) const {
+    const auto it {m_PathCache.find(Key)};
+    if (it == m_PathCache.end()) return false;
+
+    Out = it->second;
+    return true;
+}
+
+void cImageCache::CacheResolvedPath(const std::string &Key, const cString &Path) {
+    if (m_PathCache.size() >= kMaxPathCache) {
+        // Keep the entries computed after preloading (see PreLoadImage) and drop the rest,
+        // mirroring how the image cache preserves its preloaded base on overflow.
+        dsyslog("flatPlus: cImageCache::CacheResolvedPath() cache full (%ld), keeping %ld pre loaded path entries",
+                m_PathCache.size(), m_PathInsertIndexBase);
+        m_PathCache = m_PathBaseCache;
+    }
+    m_PathCache[Key] = Path;
 }
 
 static std::string_view BaseNameFromCacheName(std::string_view full) {
@@ -65,9 +96,9 @@ static std::string_view BaseNameFromCacheName(std::string_view full) {
 cImage *cImageCache::GetImage(const cString &Name, int Width, int Height, bool IsIcon) const {
     const ImageKey key {Name, static_cast<int16_t>(Width), static_cast<int16_t>(Height)};
 
-    auto &idx = IsIcon ? m_IconIndex : m_ImageIndex;
-    const auto it {idx.find(key)};
-    if (it != idx.end()) {
+    auto &index = IsIcon ? m_IconIndex : m_ImageIndex;
+    const auto it {index.find(key)};
+    if (it != index.end()) {
         const std::size_t slot {it->second};
         const auto &cache {IsIcon ? IconCache : ImageCache};
         if (slot < cache.size()) {
@@ -81,7 +112,8 @@ cImage *cImageCache::GetImage(const cString &Name, int Width, int Height, bool I
 
     // Fallback to linear search if not found in index
 #ifdef DEBUGFUNCSCALL
-    dsyslog("flatPlus: GetImage() Not found in index, performing linear search for %s (%dx%d)", *Name, Width, Height);
+    dsyslog("flatPlus: cImageCache::GetImage() Not found in index, performing linear search for %s (%dx%d)", *Name,
+            Width, Height);
 #endif
     const auto &cache {IsIcon ? IconCache : ImageCache};
     for (std::size_t slot {0}; slot < cache.size(); ++slot) {
@@ -89,13 +121,12 @@ cImage *cImageCache::GetImage(const cString &Name, int Width, int Height, bool I
         if (data.Image && data.Width == Width && data.Height == Height &&
             std::strcmp(*data.Name, *Name) == 0) {
             // Cache the result in the index for future O(1) lookups
-            const ImageKey key {Name, static_cast<int16_t>(Width), static_cast<int16_t>(Height)};
 #ifdef DEBUGFUNCSCALL
-            dsyslog("flatPlus: GetImage() Found in linear search, caching index for %s (%dx%d) at slot %ld", *Name,
-                    Width, Height, slot);
+            dsyslog(
+                "flatPlus: cImageCache::GetImage() Found in linear search, caching index for %s (%dx%d) at slot %ld",
+                *Name, Width, Height, slot);
 #endif
-            // (IsIcon) ? m_IconIndex[key] = slot : m_ImageIndex[key] = slot;
-            idx[key] = slot;
+            index[key] = slot;
             return data.Image.get();
         }
     }
@@ -107,29 +138,32 @@ void cImageCache::InsertImage(cImage *Image, const cString &Name, int Width, int
     if (!Image) return;
 
     if (IsIcon) {
-        // Remove any previous mapping that points to the slot we are about to overwrite.
         const std::size_t slot {m_InsertIconIndex};
-        for (auto it {m_IconIndex.begin()}; it != m_IconIndex.end();) {
-            (it->second == slot) ? it = m_IconIndex.erase(it)
-                                 : ++it;
-        }
+
+        // Remove any previous mapping that points to the slot we are about to overwrite.
+        // O(1) via the reverse index instead of a linear scan of m_IconIndex.
+        const ImageKey &oldKey {m_ReverseIconIndex[slot]};
+        if (oldKey.Width != -1) { m_IconIndex.erase(oldKey); }
 
         InsertIntoCache(IconCache.data(), m_InsertIconIndex, kMaxIconCache, m_InsertIconIndexBase, Image, Name,
                          Width, Height);
 
         const ImageKey key {Name, static_cast<int16_t>(Width), static_cast<int16_t>(Height)};
+        m_ReverseIconIndex[slot] = key;
         m_IconIndex[key] = slot;
     } else {
         const std::size_t slot {m_InsertIndex};
-        for (auto it {m_ImageIndex.begin()}; it != m_ImageIndex.end();) {
-            (it->second == slot) ? it = m_ImageIndex.erase(it)
-                                 : ++it;
-        }
+
+        // Remove any previous mapping that points to the slot we are about to overwrite.
+        // O(1) via the reverse index instead of a linear scan of m_ImageIndex.
+        const ImageKey &oldKey {m_ReverseImageIndex[slot]};
+        if (oldKey.Width != -1) { m_ImageIndex.erase(oldKey); }
 
         InsertIntoCache(ImageCache.data(), m_InsertIndex, kMaxImageCache, m_InsertIndexBase, Image, Name, Width,
                          Height);
 
         const ImageKey key {Name, static_cast<int16_t>(Width), static_cast<int16_t>(Height)};
+        m_ReverseImageIndex[slot] = key;
         m_ImageIndex[key] = slot;
     }
 }
@@ -137,6 +171,11 @@ void cImageCache::InsertImage(cImage *Image, const cString &Name, int Width, int
 void cImageCache::InsertIntoCache(ImageData *Cache, std::size_t &InsertIndex, const std::size_t MaxSize,
                                    std::size_t BaseIndex, cImage *Image, const cString &Name, int Width,
                                    int Height) {
+#ifdef DEBUGFUNCSCALL
+    dsyslog("flatPlus: cImageCache::InsertIntoCache() Inserting %s (%dx%d) at slot %ld", *Name, Width, Height,
+            InsertIndex);
+#endif
+
     Cache[InsertIndex].Image = std::unique_ptr<cImage>(Image);
     Cache[InsertIndex].Name = Name;
     Cache[InsertIndex].Width = Width;
@@ -165,6 +204,7 @@ bool cImageCache::RemoveFromCache(const cString &Name) {
 
         const ImageKey key {data.Name, data.Width, data.Height};
         m_ImageIndex.erase(key);
+        m_ReverseImageIndex[slot] = ImageKey {};
 
         dsyslog("flatPlus: RemoveFromCache: %s", *data.Name);
         data.Image.reset();
@@ -175,25 +215,266 @@ bool cImageCache::RemoveFromCache(const cString &Name) {
         removedAny = true;
     }
 
+    // Invalidate logo path resolution entries so a re-added logo is re-probed on disk instead of being served from a
+    // stale (possibly negative) cache entry. This is intentionally broad (all 'L' entries): RLFC is a rare admin
+    // command and may be used precisely to force a refresh when a logo file was added/replaced on disk.
+    for (auto it {m_PathCache.begin()}; it != m_PathCache.end();) {
+        if (!it->first.empty() && it->first.front() == 'L')
+            it = m_PathCache.erase(it);
+        else
+            ++it;
+    }
+
     return removedAny;
 }
 
 // Preload images and icons
-// This function is called at startup to load images and icons into the cache
-// to speed up the display of the menu and other components.
-void cImageCache::PreLoadImage() {
+// This function is called at startup to load images and icons into the cache to speed up the display of the menu and
+// other components.
+// Instead of creating temporary cFlatDisplay* objects (which call CreateOsd() and can segfault during plugin init),
+// this function receives the OSD dimensions directly, computes the margins/font metrics itself, and calls ImgLoader
+// directly. This guarantees that images are indexed at the same dimensions used for the first render.
+void cImageCache::PreLoadImage(int width, int height, cImageLoader &imgLoader) {
     cTimeMs Timer;
+#ifdef DEBUGFUNCSCALL
+    dsyslog("flatPlus: PreLoadImage() OSD %dx%d", width, height);
+#endif
 
-    // Only one OSD may be open at a time, so scope each object to close its OSD before the next one
-    // Called first. Also used to determine if 'logo_background' should be loaded from logo path or theme path
-    { cFlatDisplayChannel DisplayChannel(false); DisplayChannel.PreLoadImages(); }
-    { cFlatDisplayMenu Display_Menu; Display_Menu.PreLoadImages(); }
-    { cFlatDisplayReplay DisplayReplay(false); DisplayReplay.PreLoadImages(); }
-    { cFlatDisplayVolume DisplayVolume; DisplayVolume.PreLoadImages(); }
+    // --- Compute margins (same logic as cFlatBaseRender::SetMargins()) ---
+    static constexpr int kMinSize {3};
+    const int SizeIncrease {static_cast<int>((width * (1.0 / 720.0)) + 0.5)};
+    const int MarginItem {kMinSize + SizeIncrease};
+    const int MarginItem2 {MarginItem * 2};
 
+    // --- Compute font metrics (same logic as cFlatBaseRender constructor) ---
+    const int FontHeight {FontCache.GetFontHeight(Setup.FontOsd, Setup.FontOsdSize)};
+    const int FontSmlHeight {FontCache.GetFontHeight(Setup.FontSml, Setup.FontSmlSize)};
+
+    // --- Compute top bar height ---
+    const int fs {static_cast<int>(height * Config.TopBarFontSize + 0.5)};
+    const int TopBarFontHeight {FontCache.GetFontHeight(Setup.FontOsd, fs)};
+    const int TopBarFontSmlHeight {FontCache.GetFontHeight(Setup.FontOsd, fs / 2)};
+    const int TopBarHeight {std::max(TopBarFontHeight, TopBarFontSmlHeight * 2)};
+
+    // --- Compute channel logo height (same logic as cFlatDisplayChannel constructor) ---
+    const int HeightImageLogo {FontHeight * 2 + FontSmlHeight * 2 + MarginItem};
+
+    // ------------------------------------------------------------------
+    // Channel preload (Used in cFlatDisplayChannel)
+    // ------------------------------------------------------------------
+    const int ChannelHeight {HeightImageLogo - MarginItem2};
+    int ImageBgWidth {static_cast<int>(ChannelHeight * 1.34f)};
+    int ImageBgHeight {ChannelHeight};
+
+    // Preload 'logo_background'. The source (logo path vs. theme directory) is decided by
+    // g_LogoBgOverwrite, which is (re)evaluated on theme change in cFlatConfig::ThemeCheckAndInit().
+    cImage *img {imgLoader.GetLogo("logo_background", ImageBgWidth, ImageBgHeight, true)};  // Miss is expected
+    if (!img) {
+        img = imgLoader.GetIcon("logo_background", ImageBgWidth, ImageBgHeight);
+    }
+
+    if (img) {
+        ImageBgHeight = img->Height();
+        ImageBgWidth = img->Width();
+    }
+    imgLoader.GetIcon("radio", ImageBgWidth - 10, ImageBgHeight - 10);
+    imgLoader.GetIcon("tv", ImageBgWidth - 10, ImageBgHeight - 10);
+
+    // Preload channel logos
+    //* Merged with the channel icon preload below to avoid double iteration over channels
+
+    const int kIconMaxSize {999};  // Arbitrary large size to ensure icons are loaded at their native size
+    if (Config.ChannelIconsShow) {
+        static constexpr std::array<const char *, 25> kChannelIcons = {
+            "crypted",   "uncrypted", "unknown_asp", "43",          "169",      "169w",        "221",
+            "7680x4320", "3840x2160", "1920x1080",   "1440x1080",   "1280x720", "960x720",     "704x576",
+            "720x576",   "544x576",   "528x576",     "480x576",     "352x576",  "unknown_res", "uhd",
+            "hd",        "sd",        "audio_dolby", "audio_stereo"};
+        for (const auto &icon : kChannelIcons) {
+            imgLoader.GetIcon(icon, kIconMaxSize, FontSmlHeight);
+        }
+
+        // Audio tracks
+        imgLoader.GetIcon("tracks_ac3", kIconMaxSize, FontHeight);
+        imgLoader.GetIcon("tracks_stereo", kIconMaxSize, FontHeight);
+    }
+
+    // ------------------------------------------------------------------
+    // Menu preload (Used in cFlatDisplayMenu)
+    // ------------------------------------------------------------------
+    const int ImageHeight {FontHeight};
+    const cString Path = cString::sprintf("%s/%s/menuIcons", *Config.IconPath, Setup.OSDTheme);
+    std::string File {""};
+    File.reserve(256);
+    cString FileName {""};
+    cReadDir d(*Path);
+    if (!d.Ok()) {
+        esyslog("flatPlus: PreLoadImage() Unable to read directory: %s", *Path);
+    } else {
+        struct dirent *e;
+        while (e = d.Next()) {
+            File = e->d_name;
+            if (File.find("vdrlogo") == 0)  // Skip vdrlogo* files
+                continue;
+            FileName = cString::sprintf("menuIcons/%s", File.substr(0, File.find_last_of(".")).c_str());
+            imgLoader.GetIcon(*FileName, ImageHeight - MarginItem2, ImageHeight - MarginItem2);
+        }
+    }
+
+    if (Config.TopBarMenuIconShow)
+        imgLoader.GetIcon(cString::sprintf("menuIcons/%s", VDRLOGO), kIconMaxSize, TopBarHeight - MarginItem2);
+
+    imgLoader.GetIcon("menuIcons/blank", ImageHeight - MarginItem2, ImageHeight - MarginItem2);
+
+    // Channel icons
+    int MenuImageBgHeight {ImageHeight};
+    int MenuImageBgWidth {static_cast<int>(ImageHeight * 1.34f)};
+    cImage *MenuImg {imgLoader.GetLogoBg(MenuImageBgWidth, MenuImageBgHeight)};  // Load 'logo_background'
+    if (MenuImg) {
+        MenuImageBgHeight = MenuImg->Height();
+        MenuImageBgWidth = MenuImg->Width();
+    }
+    // Iteration over channels: For logos and for icons. This is intentional to avoid double iteration in the logo
+    // preload above.
+    uint16_t j {0};
+    {
+        LOCK_CHANNELS_READ;
+        for (const cChannel *Channel {Channels->First()}; Channel && j < kLogoPreCache;
+             Channel = Channels->Next(Channel)) {
+            if (!Channel->GroupSep()) {
+                img = imgLoader.GetLogo(Channel->Name(), ImageBgWidth - 4, ImageBgHeight - 4, true);
+                MenuImg = imgLoader.GetLogo(Channel->Name(), MenuImageBgWidth - 4, MenuImageBgHeight - 4, true);
+                j += (MenuImg ? 1 : 0);
+            }
+        }
+    }
+    imgLoader.GetIcon("radio", MenuImageBgWidth - 10, MenuImageBgHeight - 10);
+    imgLoader.GetIcon("changroup", MenuImageBgWidth - 10, MenuImageBgHeight - 10);
+    imgLoader.GetIcon("tv", MenuImageBgWidth - 10, MenuImageBgHeight - 10);
+
+    // Plugin icons
+    for (std::size_t p {0};; ++p) {
+        cString PluginName {""};
+        cPlugin *plugin {cPluginManager::GetPlugin(p)};
+        if (plugin) {
+            if (!isempty(plugin->MainMenuEntry())) {
+                PluginName = cString::sprintf("pluginIcons/%s", plugin->Name());
+                imgLoader.GetIcon(*PluginName, ImageHeight - MarginItem2, ImageHeight - MarginItem2);
+            }
+        } else {
+            break;
+        }
+    }
+
+    // Top bar icons
+    imgLoader.GetIcon("radio", kIconMaxSize, TopBarHeight - MarginItem2);
+    imgLoader.GetIcon("changroup", kIconMaxSize, TopBarHeight - MarginItem2);
+    imgLoader.GetIcon("tv", kIconMaxSize, TopBarHeight - MarginItem2);
+    // Menu icons
+    static constexpr std::array<const char *, 16> kMenuIcons {
+        "timerInactive",  "timerRecording",    "timerActive",   "timerRemote",      "timerRemoteVps", "timer_full",
+        "timer_full_cur", "timer_partial",     "vps",           "vps_cur",          "folder",         "recording",
+        "recording_new",  "recording_new_cur", "recording_old", "recording_old_cur"};
+    for (const auto &icon : kMenuIcons) {
+        imgLoader.GetIcon(icon, ImageHeight, ImageHeight);
+    }
+
+    // Format icons (1/3 of ImageHeight)
+    imgLoader.GetIcon("sd", ImageHeight, ImageHeight / 3);
+    imgLoader.GetIcon("hd", ImageHeight, ImageHeight / 3);
+    imgLoader.GetIcon("uhd", ImageHeight, ImageHeight / 3);
+    imgLoader.GetIcon("PES", ImageHeight, ImageHeight / 3);
+
+    imgLoader.GetIcon("recording_cutted", ImageHeight, static_cast<int>(ImageHeight * (2.0 / 3.0)));
+    imgLoader.GetIcon("recording_cutted_cur", ImageHeight, static_cast<int>(ImageHeight * (2.0 / 3.0)));
+
+    imgLoader.GetIcon("recording_new", FontSmlHeight, FontSmlHeight);
+    imgLoader.GetIcon("recording_new_cur", FontSmlHeight, FontSmlHeight);
+    imgLoader.GetIcon("recording_old", FontSmlHeight, FontSmlHeight);
+    imgLoader.GetIcon("recording_old_cur", FontSmlHeight, FontSmlHeight);
+
+    // Widget icons
+    if (Config.MainMenuWidgetDVBDevicesShow) {
+        imgLoader.GetIcon("widgets/dvb_devices", ImageHeight, ImageHeight - MarginItem2);
+    }
+    if (Config.MainMenuWidgetActiveTimerShow) {
+        imgLoader.GetIcon("widgets/active_timers", ImageHeight, ImageHeight - MarginItem2);
+        imgLoader.GetIcon("widgets/home", FontSmlHeight, FontSmlHeight);
+        imgLoader.GetIcon("widgets/remotetimer", FontSmlHeight, FontSmlHeight);
+    }
+    if (Config.MainMenuWidgetLastRecShow) {
+        imgLoader.GetIcon("widgets/last_recordings", ImageHeight, ImageHeight - MarginItem2);
+    }
+    if (Config.MainMenuWidgetTimerConflictsShow) {
+        imgLoader.GetIcon("widgets/timer_conflicts", ImageHeight, ImageHeight - MarginItem2);
+    }
+    if (Config.MainMenuWidgetSystemInfoShow) {
+        imgLoader.GetIcon("widgets/system_information", ImageHeight, ImageHeight - MarginItem2);
+    }
+    if (Config.MainMenuWidgetSystemUpdatesShow) {
+        imgLoader.GetIcon("widgets/system_updates", ImageHeight, ImageHeight - MarginItem2);
+    }
+    if (Config.MainMenuWidgetTemperaturesShow) {
+        imgLoader.GetIcon("widgets/temperatures", ImageHeight, ImageHeight - MarginItem2);
+    }
+    if (Config.MainMenuWidgetCommandShow) {
+        imgLoader.GetIcon("widgets/command_output", ImageHeight, ImageHeight - MarginItem2);
+    }
+    if (Config.MainMenuWidgetWeatherShow) {
+        imgLoader.GetIcon("widgets/weather", ImageHeight, ImageHeight - MarginItem2);
+        imgLoader.GetIcon("widgets/umbrella", ImageHeight, ImageHeight - MarginItem2);
+    }
+
+    // ------------------------------------------------------------------
+    // Replay preload (Used in cFlatDisplayReplay)
+    // ------------------------------------------------------------------
+    static constexpr std::array<const char *, 8> kModeIcons {"rewind",     "pause",     "play",     "forward",
+                                                             "rewind_sel", "pause_sel", "play_sel", "forward_sel"};
+    for (const auto &icon : kModeIcons) {
+        imgLoader.GetIcon(icon, FontHeight, FontHeight);
+    }
+
+    static constexpr uint32_t kCharCode {0x0030};  // U+0030 DIGIT ZERO
+    const int GlyphSize {FontCache.GetGlyphSize(Setup.FontOsd, kCharCode, Setup.FontOsdSize)};
+    static constexpr std::array<const char *, 4> kReplayIcons {"recording_pos", "recording_total",
+                                                               "recording_cutted_extra", "recording_timeshift"};
+    for (const auto &icon : kReplayIcons) {
+        imgLoader.GetIcon(icon, kIconMaxSize, GlyphSize);
+    }
+
+    static constexpr std::array<const char *, 5> kReplayIcons1 {"recording_untested_replay", "recording_ok_replay",
+                                                                "recording_warning_replay", "recording_error_replay",
+                                                                "timerRecording"};
+    for (const auto &icon : kReplayIcons1) {
+        imgLoader.GetIcon(icon, kIconMaxSize, FontSmlHeight);
+    }
+
+    if (Config.RecordingResolutionAspectShow || Config.RecordingFormatShow || Config.RecordingAudioFormatShow) {
+        static constexpr std::array<const char *, 22> kReplayIcons2 {
+            "43",          "169",     "169w",    "221",     "7680x4320",    "3840x2160",  "1920x1080", "1440x1080",
+            "1280x720",    "960x720", "704x576", "720x576", "544x576",      "528x576",    "480x576",   "352x576",
+            "unknown_res", "uhd",     "hd",      "sd",      "audio_stereo", "audio_dolby"};
+        for (const auto &icon : kReplayIcons2) {
+            imgLoader.GetIcon(icon, kIconMaxSize, FontSmlHeight);
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Volume preload (Used in cFlatDisplayVolume)
+    // ------------------------------------------------------------------
+    imgLoader.GetIcon("mute", FontHeight, FontHeight);
+
+    // ------------------------------------------------------------------
+    // Preload complete, snapshot the cache state for overflow preservation
+    // ------------------------------------------------------------------
     m_InsertIndexBase = GetCacheCount();
     m_InsertIconIndexBase = GetCacheCount(true);
 
+    // Snapshot the path resolution cache so preloaded entries are preserved on overflow.
+    m_PathBaseCache = m_PathCache;
+    m_PathInsertIndexBase = m_PathCache.size();
+
     dsyslog("flatPlus: Imagecache pre loaded %ld images and %ld icons", m_InsertIndexBase, m_InsertIconIndexBase);
-    dsyslog("flatPlus: Imagecache pre load images and icons time: %ld ms", Timer.Elapsed());
+    dsyslog("flatPlus: Imagecache pre loaded %ld path cache entries", m_PathInsertIndexBase);
+    dsyslog("flatPlus: Imagecache pre load time: %ld ms", Timer.Elapsed());
 }

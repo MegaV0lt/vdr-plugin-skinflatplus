@@ -131,7 +131,16 @@ void cFlatBaseRender::CreateOsd(int Left, int Top, int Width, int Height) {
     m_Osd = cOsdProvider::NewOsd(Left, Top);  // Is always a valid pointer
 
     tArea Area {0, 0, Width, Height, 32};
-    if (m_Osd->SetAreas(&Area, 1) == oeOk) { return; }
+    if (m_Osd->SetAreas(&Area, 1) == oeOk) {
+        // Preload once the OSD has real, final dimensions. Start() may run before VDR finalizes
+        // cOsd::OsdWidth()/OsdHeight(), so preloading there indexes images at wrong sizes, causing path-cache
+        // HIT + index MISS on first render. Preload when OSD size is greater than 720x576 (SD)
+        if (!g_ImageCachePreloaded && Width > 720 && Height > 576) {
+            g_ImageCachePreloaded = true;
+            ImgCache.PreLoadImage(Width, Height, ImgLoader);
+        }
+        return;
+    }
 
     esyslog("flatPlus: Create osd FAILED left: %d top: %d width: %d height: %d", Left, Top, Width, Height);
 }
@@ -422,8 +431,14 @@ void cFlatBaseRender::TopBarUpdate() {
                     IconTop = (m_TopBarHeight - ImageBGHeight) / 2;
                     TopBarIconBgPixmap->DrawImage(cPoint(IconLeft, IconTop), *img);
                 }
-
-                img = ImgLoader.GetLogo(*m_TopBarMenuLogo, ImageBGWidth - 4, ImageBGHeight - 4);
+                // If the channel logo was not found (m_TopBarMenuLogo is 'tv' or 'radio') load the default icons for
+                // tv/radio like in channel list. This is a workaround for the missing channel logo in the channel logo
+                // path.
+                if (strcmp(*m_TopBarMenuLogo, "tv") == 0 || strcmp(*m_TopBarMenuLogo, "radio") == 0) {
+                    img = ImgLoader.GetIcon(*m_TopBarMenuLogo, ImageBGWidth - 4, ImageBGHeight - 4);
+                } else {
+                    img = ImgLoader.GetLogo(*m_TopBarMenuLogo, ImageBGWidth - 4, ImageBGHeight - 4);
+                }
                 if (img) {
                     IconTop += (ImageBGHeight - img->Height()) / 2;
                     IconLeft += (ImageBGWidth - img->Width()) / 2;
