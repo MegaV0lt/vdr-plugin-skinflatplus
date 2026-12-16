@@ -28,6 +28,9 @@ namespace {
 // '\x1f' (unit separator) is used as a field delimiter.
 std::string LogoPathKey(const char *logo) {
     std::string key {'L'};
+    // 'strlen()' is a single linear scan — far cheaper than a heap allocation. Without reserve, each += may reallocate
+    // and copy the whole growing buffer, which costs more than a 'strlen()' call.
+    key.reserve(1 + Config.LogoPathLength + 1 + std::strlen(logo));
     key += *Config.LogoPath;
     key += '\x1f';
     key += logo;
@@ -36,6 +39,7 @@ std::string LogoPathKey(const char *logo) {
 
 std::string IconPathKey(const char *icon) {
     std::string key {'I'};
+    key.reserve(1 + Config.IconPathLength + 1 + std::strlen(Setup.OSDTheme) + 1 + std::strlen(icon));
     key += *Config.IconPath;
     key += '\x1f';
     key += Setup.OSDTheme;
@@ -46,7 +50,8 @@ std::string IconPathKey(const char *icon) {
 
 std::string PosterPathKey(const cString &RecPath) {
     std::string key {'P'};
-    key += *itoa(Config.TVScraperSearchLocalPosters);
+    key.reserve(2 + std::strlen(RecPath));
+    key += *itoa(Config.TVScraperSearchLocalPosters);  // One digit (0..2)
     key += '\x1f';
     key += *RecPath;
     return key;

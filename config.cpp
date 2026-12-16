@@ -462,10 +462,14 @@ void cFlatConfig::Init() {
         LogoPath = LOGOFOLDER;
         dsyslog("flatPlus: LogoPath: %s", *LogoPath);
     }
+    LogoPathLength = std::strlen(LogoPath);  // Cache the length of the logo path for performance reasons
+
     if (!strcmp(IconPath, "")) {
         IconPath = cString::sprintf("%s/icons", PLUGINRESOURCEPATH);
         dsyslog("flatPlus: IconPath: %s", *IconPath);
     }
+    IconPathLength = std::strlen(IconPath);  // Cache the length of the icon path for performance reasons
+
     if (!strcmp(RecordingOldConfigFile, "")) {
         dsyslog("flatPlus: PLUGINCONFIGPATH: %s", PLUGINCONFIGPATH);
         RecordingOldConfigFile = cString::sprintf("%s/recordings_old.cfg", PLUGINCONFIGPATH);
