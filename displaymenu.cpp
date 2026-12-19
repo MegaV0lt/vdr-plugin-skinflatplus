@@ -3896,9 +3896,11 @@ int cFlatDisplayMenu::DrawMainMenuWidgetLastRecordings(int wLeft, int wWidth, in
 
     // Sort by RecStart and add entrys to ContentWidget
     // Use 'partial_sort()' to limit the number of entries to Config.MainMenuWidgetLastRecMaxCount
-    const std::size_t LastRecMaxCount {static_cast<std::size_t>(Config.MainMenuWidgetLastRecMaxCount)};
-    std::partial_sort(Recs.begin(), Recs.begin() + LastRecMaxCount, Recs.end(), PairCompareTimeString);
-    for (std::size_t i {0}; i < LastRecMaxCount && i < Recs.size(); ++i) {
+    // Its middle must not pass end(): fewer recordings than the count would sort beyond the vector
+    const std::size_t LastRecCount {
+        std::min(static_cast<std::size_t>(Config.MainMenuWidgetLastRecMaxCount), Recs.size())};
+    std::partial_sort(Recs.begin(), Recs.begin() + LastRecCount, Recs.end(), PairCompareTimeString);
+    for (std::size_t i {0}; i < LastRecCount; ++i) {
         if (ContentTop + m_MarginItem > MenuPixmapViewPortHeight)
             break;  // Exit the loop if we've run out of display space
 
