@@ -68,6 +68,7 @@ class cFontCache {
     static constexpr std::size_t kMaxFontCache {32};
     std::array<FontData, kMaxFontCache> FontCache {};  // Zero-initialized
     std::size_t m_InsertIndex {0};
+    mutable std::map<std::tuple<std::string, FT_ULong>, bool> HasGlyphCache;  // Cache for HasGlyph results (keyed by font + char)
 
  public:
     cFontCache() = default;
@@ -84,6 +85,7 @@ class cFontCache {
     int GetSize() const;        // Total size of the FontCache
     int GetFontAscender(const cString& FontName, int FontSize);
     int GetGlyphSize(const cString &Name, const FT_ULong CharCode, const int FontHeight);
+    bool HasGlyph(const cString &Name, const FT_ULong CharCode) const;
 };
 
 extern cFontCache FontCache;

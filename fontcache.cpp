@@ -278,3 +278,26 @@ int cFontCache::GetGlyphSize(const cString &Name, const FT_ULong CharCode, const
     }
     return 0;
 }
+
+bool cFontCache::HasGlyph(const cString &Name, const FT_ULong CharCode) const {
+    const auto key {std::make_tuple(std::string(*Name), CharCode)};
+    const auto it {HasGlyphCache.find(key)};
+    if (it != HasGlyphCache.end()) {
+        return it->second;
+    }
+
+    const cString FontFileName {cFont::GetFontFileName(*Name)};
+    if (isempty(*FontFileName)) {
+        HasGlyphCache[key] = false;
+        return false;
+    }
+    GlyphMetricsCache &cache {const_cast<GlyphMetricsCache &>(glyphMetricsCache())};
+    const auto face {cache.GetFace(*FontFileName)};
+    if (!face) {
+        HasGlyphCache[key] = false;
+        return false;
+    }
+    const bool has {FT_Get_Char_Index(face, CharCode) != 0};
+    HasGlyphCache[key] = has;
+    return has;
+}

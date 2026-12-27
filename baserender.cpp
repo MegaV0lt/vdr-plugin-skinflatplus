@@ -281,25 +281,26 @@ void cFlatBaseRender::TopBarEnableDiskUsage() {
     const int FreeMinutes {cVideoDiskUsage::FreeMinutes()};
     cString IconName {""};
     cString Extra1 {""}, Extra2 {""};
+    const char *AlmostEqual {FontCache.HasGlyph(m_FontName, 0x2248) ? u8"\u2248" : "~"};
 
     if (DiskFreePercent == 0) {           // Show something if disk is full. Avoid DIV/0
         if (Config.DiskUsageFree == 1) {  // Show in free mode
             const div_t FreeHM {std::div(FreeMinutes, 60)};
             if (Config.DiskUsageShort == false) {  // Long format
                 Extra1 = cString::sprintf("%s: ~ 0 %% %s", tr("Disk"), tr("free"));
-                Extra2 = cString::sprintf("%.2f GB ~ %02d:%02d h", FreeGB, FreeHM.quot, FreeHM.rem);
+                Extra2 = cString::sprintf("%.2f GB %s %02d:%02d h", FreeGB, AlmostEqual, FreeHM.quot, FreeHM.rem);
             } else {  // Short format
                 Extra1 = cString::sprintf("~ 0 %% %s", tr("free"));
-                Extra2 = cString::sprintf("~ %02d:%02d h", FreeHM.quot, FreeHM.rem);
+                Extra2 = cString::sprintf("%s %02d:%02d h", AlmostEqual, FreeHM.quot, FreeHM.rem);
             }
             IconName = "chart31b";
         } else {                                   // Show in occupied mode
             if (Config.DiskUsageShort == false) {  // Long format
                 Extra1 = cString::sprintf("%s: ~ 100 %% %s", tr("Disk"), tr("occupied"));
-                Extra2 = "? GB ~ ??:?? h";  //* Can not be calculated if disk is full (DIV/0)
+                Extra2 = cString::sprintf("? GB %s ??:?? h", AlmostEqual);  //* Can not be calculated if disk is full (DIV/0)
             } else {                      // Short format
                 Extra1 = cString::sprintf("~ 100 %% %s", tr("occupied"));
-                Extra2 = "~ ??:?? h";
+                Extra2 = cString::sprintf("%s ??:?? h", AlmostEqual);
             }
             IconName = "chart32";
         }
@@ -324,13 +325,13 @@ void cFlatBaseRender::TopBarEnableDiskUsage() {
         if (Config.DiskUsageShort == false) {  // Long format
             Extra1 = cString::sprintf("%s: %d %% %s", tr("Disk"), DiskFreePercent, tr("free"));
             if (FreeGB < 1000.0) {  // Less than 1000 GB
-                Extra2 = cString::sprintf("%.1f GB ~ %02d:%02d h", FreeGB, FreeHM.quot, FreeHM.rem);
+                Extra2 = cString::sprintf("%.1f GB %s %02d:%02d h", FreeGB, AlmostEqual, FreeHM.quot, FreeHM.rem);
             } else {  // 1000 GB+
-                Extra2 = cString::sprintf("%.2f TB ~ %02d:%02d h", FreeGB * (1.0 / 1024.0), FreeHM.quot, FreeHM.rem);
+                Extra2 = cString::sprintf("%.2f TB %s %02d:%02d h", FreeGB * (1.0 / 1024.0), AlmostEqual, FreeHM.quot, FreeHM.rem);
             }
         } else {  // Short format
             Extra1 = cString::sprintf("%d %% %s", DiskFreePercent, tr("free"));
-            Extra2 = cString::sprintf("~ %02d:%02d h", FreeHM.quot, FreeHM.rem);
+            Extra2 = cString::sprintf("%s %02d:%02d h", AlmostEqual, FreeHM.quot, FreeHM.rem);
         }
 
         const int IconIndex {static_cast<int>(DiskFreePercent * kChartSegmentPercent)};  // 0..31
@@ -360,21 +361,21 @@ void cFlatBaseRender::TopBarEnableDiskUsage() {
                 }
             } else {  // Short format
                 Extra1 = cString::sprintf("%d %% %s", DiskUsagePercent, tr("occupied"));
-                Extra2 = cString::sprintf("~ %02d:%02d h", FreeHM.quot, FreeHM.rem);
+                Extra2 = cString::sprintf("%s %02d:%02d h", AlmostEqual, FreeHM.quot, FreeHM.rem);
             }
         } else {  // Show in occupied mode
             const div_t OccupiedHM {std::div(OccupiedMinutes, 60)};
             if (Config.DiskUsageShort == false) {  // Long format
                 Extra1 = cString::sprintf("%s: %d %% %s", tr("Disk"), DiskUsagePercent, tr("occupied"));
                 if (OccupiedGB < 1000.0) {  // Less than 1000 GB
-                    Extra2 = cString::sprintf("%.1f GB ~ %02d:%02d h", OccupiedGB, OccupiedHM.quot, OccupiedHM.rem);
+                    Extra2 = cString::sprintf("%.1f GB %s %02d:%02d h", OccupiedGB, AlmostEqual, OccupiedHM.quot, OccupiedHM.rem);
                 } else {  // 1000 GB+
-                    Extra2 = cString::sprintf("%.2f TB ~ %02d:%02d h", OccupiedGB * (1.0 / 1024.0), OccupiedHM.quot,
+                    Extra2 = cString::sprintf("%.2f TB %s %02d:%02d h", OccupiedGB * (1.0 / 1024.0), AlmostEqual, OccupiedHM.quot,
                                               OccupiedHM.rem);
                 }
             } else {  // Short format
                 Extra1 = cString::sprintf("%d %% %s", DiskUsagePercent, tr("occupied"));
-                Extra2 = cString::sprintf("~ %02d:%02d h", OccupiedHM.quot, OccupiedHM.rem);
+                Extra2 = cString::sprintf("%s %02d:%02d h", AlmostEqual, OccupiedHM.quot, OccupiedHM.rem);
             }
         }
 
