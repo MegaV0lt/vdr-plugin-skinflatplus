@@ -825,10 +825,11 @@ void JustifyLine(std::string &Line, const cFont *Font, const int LineMaxWidth) {
     // https://de.wikipedia.org/wiki/Leerzeichen#Schriftzeichen_in_ASCII_und_andere_Kodierungen
     // Assume that 'tofu' char (Char not found) is bigger in size than space
     // Space ~ 5 pixel; HairSpace ~ 1 pixel; Tofu ~ 10 pixel
-    const char *FillChar {FontCache.GetStringWidth(FontName, FontHeight, " ") <
-                                  FontCache.GetStringWidth(FontName, FontHeight, u8"\u200A")
-                              ? " "
-                              : u8"\u200A"};  // Use hair space if it is smaller than space
+    // const char *FillChar {FontCache.GetStringWidth(FontName, FontHeight, " ") <
+    //                              FontCache.GetStringWidth(FontName, FontHeight, u8"\u200A")
+    //                          ? " "
+    //                          : u8"\u200A"};  // Use hair space if it is smaller than space
+    const char *FillChar {FontCache.HasGlyph(FontName, 0x200A) ? u8"\u200A" : " "};  // Use hair space if available
     const int FillCharWidth {FontCache.GetStringWidth(FontName, FontHeight, FillChar)};  // Width in pixel
 
     if (LineSpaces == 0 || FillCharWidth == 0) {  // Avoid DIV/0 with lines without space
