@@ -323,7 +323,8 @@ void cFlatDisplayChannel::ChannelIconsDraw(const cChannel *Channel, bool Resolut
     dsyslog("flatPlus: cFlatDisplayChannel::ChannelIconsDraw()");
     cTimeMs Timer;  // Start Timer
 #endif
-    // if (!ChanIconsPixmap) return;  // Remove redundant check since caller already checks
+
+    if (!ChanIconsPixmap) return;
 
     if (Resolution)  // Clear only when resolution has changed
         PixmapClear(ChanIconsPixmap);
@@ -392,7 +393,7 @@ void cFlatDisplayChannel::SetEvents(const cEvent *Present, const cEvent *Followi
 #ifdef DEBUGFUNCSCALL
     dsyslog("flatPlus: cFlatDisplayChannel::SetEvents()");
 #endif
-    if (!ChanInfoBottomPixmap || !ChanEpgImagesPixmap) return;
+    if (!ChanInfoBottomPixmap) return;
 
     m_PresentStart = (Present) ? Present->StartTime() : 0;
     m_PresentDuration = (Present) ? Present->Duration() : 0;
@@ -521,7 +522,7 @@ void cFlatDisplayChannel::SetEvents(const cEvent *Present, const cEvent *Followi
 
     if (Config.ChannelIconsShow && m_CurChannel) ChannelIconsDraw(m_CurChannel, true);
 
-    if (Config.TVScraperChanInfoShowPoster) {
+    if (Config.TVScraperChanInfoShowPoster && ChanEpgImagesPixmap) {
         cString MediaPath {""};
         cSize MediaSize {0, 0};  // Width, Height
         GetScraperMediaTypeSize(MediaPath, MediaSize, Present);
@@ -1185,9 +1186,11 @@ void cFlatDisplayChannel::DvbapiInfoDraw() {
 #ifdef DEBUGFUNCSCALL
     dsyslog("flatPlus: DvbapiInfoDraw()");
 #endif
+
+    if (!ChanInfoBottomPixmap) return;
+
     static cPlugin *pDVBApi {nullptr};
     static bool dvbapiChecked {false};
-
     if (!dvbapiChecked) {
         pDVBApi = cPluginManager::GetPlugin("dvbapi");
         dvbapiChecked = true;
