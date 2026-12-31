@@ -293,7 +293,7 @@ void cFlatBaseRender::TopBarEnableDiskUsage() {
                 Extra1 = cString::sprintf("~ 0 %% %s", tr("free"));
                 Extra2 = cString::sprintf("%s %02d:%02d h", AlmostEqual, FreeHM.quot, FreeHM.rem);
             }
-            IconName = "chart31b";
+            IconName = "chart/1b";  // Use a special icon for 0% free (full disk)
         } else {                                   // Show in occupied mode
             if (Config.DiskUsageShort == false) {  // Long format
                 Extra1 = cString::sprintf("%s: ~ 100 %% %s", tr("Disk"), tr("occupied"));
@@ -302,7 +302,7 @@ void cFlatBaseRender::TopBarEnableDiskUsage() {
                 Extra1 = cString::sprintf("~ 100 %% %s", tr("occupied"));
                 Extra2 = cString::sprintf("%s ??:?? h", AlmostEqual);
             }
-            IconName = "chart32";
+            IconName = "chart/100";  // Use a special icon for 100% occupied (full disk)
         }
 
         TopBarSetTitleExtra(*Extra1, *Extra2);
@@ -313,8 +313,6 @@ void cFlatBaseRender::TopBarEnableDiskUsage() {
 
     const double GBScale {100.0 / DiskFreePercent};
     const double AllGB {FreeGB * GBScale};  // All disk space in GB
-    // Rewrite switch with a mathematical formula. This is a lot faster than a switch with 32 cases.
-    static constexpr double kChartSegmentPercent {31.0 / 100.0};  // 32 Segments in Chart (0..31)
     if (Config.DiskUsageFree == 1) {  // Show in free mode
         const div_t FreeHM {std::div(FreeMinutes, 60)};
 #ifdef DEBUGFUNCSCALL
@@ -334,12 +332,8 @@ void cFlatBaseRender::TopBarEnableDiskUsage() {
             Extra2 = cString::sprintf("%s %02d:%02d h", AlmostEqual, FreeHM.quot, FreeHM.rem);
         }
 
-        const int IconIndex {static_cast<int>(DiskFreePercent * kChartSegmentPercent)};  // 0..31
-        IconName = cString::sprintf("chart%db", IconIndex);  // chart0b - chart31b
-#ifdef DEBUGFUNCSCALL
-        dsyslog("   IconIndex %d, IconName %s", IconIndex, *IconName);
-#endif
-
+        const int IconIndex {std::clamp(DiskFreePercent, 1, 100)};  // 1..100
+        IconName = cString::sprintf("chart/%db", IconIndex);  // 1b - 100b
     } else {  // Show in occupied mode
         const double OccupiedGB {AllGB - FreeGB};
         const double AllMinutes {static_cast<double>(FreeMinutes) * GBScale};  // All disk space in minutes
@@ -379,8 +373,8 @@ void cFlatBaseRender::TopBarEnableDiskUsage() {
             }
         }
 
-        const int IconIndex {static_cast<int>(DiskUsagePercent * kChartSegmentPercent)};  // 0..31
-        IconName = cString::sprintf("chart%d", IconIndex + 1);  // chart1 - chart32
+        const int IconIndex {std::clamp(DiskUsagePercent, 1, 100)};  // 1..100
+        IconName = cString::sprintf("chart/%d", IconIndex);  // 1 - 100
     }
 
     TopBarSetTitleExtra(*Extra1, *Extra2);
